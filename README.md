@@ -47,6 +47,21 @@ animation.
   traction-limited before it becomes power-limited, integrated live from rest
   rather than estimated from a single terminal value.
 
+## Master's thesis
+
+One more card is the thesis that closed out the graduate work.
+
+- **Path Planning Thesis** — *Comparative Study of Cost Based Path Planning
+  Approaches for Autonomous Vehicles* (UT Dallas, May 2025). Five planners —
+  Dijkstra, ARA*, dynamic programming, TRRT*, and a U-Net — run on 2,500
+  costmaps recorded in CARLA with NOVA's Navigator (ROS 2) stack, and compared
+  on path cost, length, smoothness, computation time, memory, and success
+  rate. Unlike the simulations above, its page shows recorded results rather
+  than a live run: a metric explorer drawn from the thesis's Table 2, the
+  thesis's own figures, and a "which planner, when" guide. Only the card
+  preview is live — a costmap being searched by Dijkstra's algorithm. The page
+  also offers the thesis PDF with its biographical pages removed.
+
 ## Deployed apps
 
 Three more cards sit on the sphere for apps I built and deployed. Unlike the
@@ -98,6 +113,8 @@ projects/
   active-suspension.html          # quarter-car LQR (Riccati equation)
   aircraft-pitch.html             # LQR + integral action pitch-rate tracking
   solar-racing.html               # traction-limited longitudinal performance
+  thesis.html                     # cost-based path planning thesis (recorded results)
+  thesis/                         # its figures and the thesis PDF
 ```
 
 Links between the portfolio's own pages are relative, so they resolve

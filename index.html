@@ -350,6 +350,7 @@
     restore: "255,102,196",
     mission: "182,232,58",
     gloway: "78,224,90",
+    thesis: "124,136,255",
     queued: "90,97,105"
   };
 
@@ -402,6 +403,13 @@
       url: "projects/solar-racing.html", sim: "solar",
       blurb: "Longitudinal performance model for a solar race car: rolling and aerodynamic resistance, motor torque curves, and the traction limit that caps acceleration — integrated live from rest, not estimated from a single terminal value.",
       meta: ["Longitudinal dynamics", "Powertrain", "Traction limit"]
+    },
+    {
+      id: "thesis", title: "Path Planning Thesis", kind: "Live",
+      rgb: C.thesis, hex: "#7c88ff", titleLight: "#4650d6",
+      url: "projects/thesis.html", sim: "thesis",
+      blurb: "Five path planners — Dijkstra, ARA*, dynamic programming, TRRT*, and a U-Net — run on the same 2,500 costmaps recorded in CARLA. The planner with the cheapest paths is roughly 100× slower than the rest, so the real answer is which one fits the road.",
+      meta: ["Path planning", "CARLA + ROS 2", "Master's thesis"]
     },
     // The two full-stack apps are deployed sites rather than simulations, so
     // they open in a new tab instead of an in-portfolio write-up.
@@ -1208,7 +1216,151 @@
     };
   }
 
+  // Path Planning Thesis — a costmap with a planner searching it. A Dijkstra
+  // frontier floods out from the start (the way the thesis's grid planners
+  // explore), then the cheapest path is traced and driven. Darker cells are
+  // off-road, the dark blocks are obstacles with their padding ring, and the
+  // obstacles are dropped somewhere new on every loop.
+  function ThesisSim() {
+    var COLS = 28, ROWS = 16, N = COLS * ROWS;
+    var SEARCH = 2.6, TRACE = 0.9, DRIVE = 1.7, HOLD = 1.0;
+    var CYCLE = SEARCH + TRACE + DRIVE + HOLD;
+    var START = 7 * COLS + 1, GOAL = 14 * COLS + 18;
+    var road = new Uint8Array(N), edge = new Uint8Array(N);
+    var blocked, pad, order, pts, lens, total, t, c, r, k;
+
+    for (r = 6; r <= 9; r++) for (c = 0; c < COLS; c++) road[r * COLS + c] = 1;
+    for (r = 10; r < ROWS; r++) for (c = 17; c <= 20; c++) road[r * COLS + c] = 1;
+    for (k = 0; k < N; k++) {
+      if (!road[k]) continue;
+      var kc = k % COLS, kr = (k / COLS) | 0;
+      if (kc === 0 || kr === ROWS - 1 || !road[k - 1] && kc > 0 || kc < COLS - 1 && !road[k + 1] ||
+          kr > 0 && !road[k - COLS] || kr < ROWS - 1 && !road[k + COLS]) edge[k] = 1;
+    }
+
+    function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+
+    function plan() {
+      blocked = new Uint8Array(N); pad = new Uint8Array(N);
+      var seeds = [[rnd(5, 9), rnd(6, 9)], [rnd(11, 15), rnd(6, 9)], [rnd(17, 20), rnd(11, 12)]];
+      seeds.forEach(function (s) {
+        blocked[s[1] * COLS + s[0]] = 1;
+        for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
+          var nc = s[0] + dc, nr = s[1] + dr;
+          if (nc >= 0 && nc < COLS && nr >= 0 && nr < ROWS) pad[nr * COLS + nc] = 1;
+        }
+      });
+
+      // Dijkstra over an 8-connected grid, road edges costing a little extra.
+      var dist = new Float32Array(N).fill(Infinity), prev = new Int16Array(N).fill(-1), done = new Uint8Array(N);
+      order = [];
+      dist[START] = 0;
+      for (;;) {
+        var u = -1, best = Infinity;
+        for (k = 0; k < N; k++) if (!done[k] && dist[k] < best) { best = dist[k]; u = k; }
+        if (u < 0) break;
+        done[u] = 1; order.push(u);
+        if (u === GOAL) break;
+        var uc = u % COLS, ur = (u / COLS) | 0;
+        for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          var nc = uc + dc, nr = ur + dr;
+          if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+          var v = nr * COLS + nc;
+          if (!road[v] || pad[v] || done[v]) continue;
+          if (dr && dc && (!road[ur * COLS + nc] || pad[ur * COLS + nc] || !road[nr * COLS + uc] || pad[nr * COLS + uc])) continue;
+          var nd = dist[u] + ((dr && dc) ? 1.414 : 1) * (1 + edge[v] * 1.2);
+          if (nd < dist[v]) { dist[v] = nd; prev[v] = u; }
+        }
+      }
+
+      // Path back from the goal, then a few passes of smoothing.
+      var cells = [];
+      for (k = GOAL; k >= 0; k = prev[k]) { cells.push(k); if (k === START) break; }
+      cells.reverse();
+      pts = cells.map(function (q) { return [(q % COLS) + 0.5, ((q / COLS) | 0) + 0.5]; });
+      for (var pass = 0; pass < 4; pass++) {
+        var nxt = [pts[0]];
+        for (k = 1; k < pts.length - 1; k++) {
+          nxt.push([(pts[k - 1][0] + 2 * pts[k][0] + pts[k + 1][0]) / 4, (pts[k - 1][1] + 2 * pts[k][1] + pts[k + 1][1]) / 4]);
+        }
+        nxt.push(pts[pts.length - 1]);
+        pts = nxt;
+      }
+      lens = [0]; total = 0;
+      for (k = 1; k < pts.length; k++) {
+        total += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+        lens.push(total);
+      }
+    }
+
+    function at(d) {
+      d = Math.max(0, Math.min(total, d));
+      for (var j = 1; j < pts.length; j++) {
+        if (d <= lens[j] || j === pts.length - 1) {
+          var f = lens[j] > lens[j - 1] ? (d - lens[j - 1]) / (lens[j] - lens[j - 1]) : 1;
+          return [pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * f, pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * f, j];
+        }
+      }
+      return [pts[0][0], pts[0][1], 1];
+    }
+
+    plan();
+    t = Math.random() * 2;
+    this.step = function (dt) {
+      t += dt;
+      if (t >= CYCLE) { t -= CYCLE; plan(); }
+    };
+    this.draw = function (g, w, h) {
+      g.fillStyle = "rgb(" + C.void + ")";
+      g.fillRect(0, 0, w, h);
+      var cs = Math.min(w * 0.95 / COLS, h * 0.95 / ROWS);
+      var ox = (w - cs * COLS) / 2, oy = (h - cs * ROWS) / 2, i;
+
+      var seen = Math.floor(Math.pow(Math.min(1, t / SEARCH), 0.85) * order.length);
+      var wave = new Uint8Array(N);
+      for (i = 0; i < seen; i++) wave[order[i]] = 1 + Math.floor(5 * i / order.length);
+
+      for (i = 0; i < N; i++) {
+        var x = ox + (i % COLS) * cs, y = oy + ((i / COLS) | 0) * cs;
+        if (blocked[i]) g.fillStyle = "rgba(" + C.ink + ",0.82)";
+        else if (pad[i]) g.fillStyle = "rgba(" + C.ink + ",0.16)";
+        else if (wave[i]) g.fillStyle = "rgba(" + C.thesis + "," + (0.22 + wave[i] * 0.1).toFixed(3) + ")";
+        else if (road[i]) g.fillStyle = "rgba(" + C.ink + ",0.03)";
+        else g.fillStyle = "rgba(" + C.thesis + ",0.085)";
+        g.fillRect(x + 0.4, y + 0.4, cs - 0.8, cs - 0.8);
+      }
+
+      // goal marker, then the path as it is traced and driven
+      var goal = [(GOAL % COLS) + 0.5, ((GOAL / COLS) | 0) + 0.5];
+      g.strokeStyle = "rgba(" + C.thesis + ",0.95)"; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(ox + goal[0] * cs, oy + goal[1] * cs, cs * 0.85, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = "rgb(" + C.ink + ")";
+      g.beginPath(); g.arc(ox + (START % COLS + 0.5) * cs, oy + (((START / COLS) | 0) + 0.5) * cs, Math.max(2.2, cs * 0.3), 0, Math.PI * 2); g.fill();
+
+      var trace = Math.max(0, Math.min(1, (t - SEARCH) / TRACE));
+      if (trace > 0) {
+        var end = at(trace * total);
+        g.strokeStyle = "rgba(" + C.ink + ",0.9)"; g.lineWidth = Math.max(1.8, cs * 0.26);
+        g.lineJoin = g.lineCap = "round";
+        g.beginPath(); g.moveTo(ox + pts[0][0] * cs, oy + pts[0][1] * cs);
+        for (i = 1; i < end[2]; i++) g.lineTo(ox + pts[i][0] * cs, oy + pts[i][1] * cs);
+        g.lineTo(ox + end[0] * cs, oy + end[1] * cs);
+        g.stroke();
+      }
+      var drive = Math.max(0, Math.min(1, (t - SEARCH - TRACE) / DRIVE));
+      if (trace >= 1) {
+        var car = at(drive * total);
+        g.fillStyle = "rgb(" + C.ink + ")";
+        g.beginPath(); g.arc(ox + car[0] * cs, oy + car[1] * cs, Math.max(2.6, cs * 0.38), 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "rgba(" + C.thesis + ",0.95)"; g.lineWidth = 1.5;
+        g.beginPath(); g.arc(ox + car[0] * cs, oy + car[1] * cs, Math.max(4.4, cs * 0.64), 0, Math.PI * 2); g.stroke();
+      }
+    };
+  }
+
   function makeSim(kind) {
+    if (kind === "thesis") return new ThesisSim();
     if (kind === "gloway") return new GlowaySim();
     if (kind === "restore") return new RestoreSim();
     if (kind === "mission") return new MissionSim();

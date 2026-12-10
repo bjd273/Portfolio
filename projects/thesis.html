@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤖</text></svg>">
+<title>Path Planning Thesis</title>
+<script>
+// Resolve the theme before first paint, so there is no flash of the wrong
+// palette. Priority: explicit user choice (localStorage) > OS preference >
+// time of day (night = dark) — shared across the whole site via the same key.
+(function () {
+  "use strict";
+  try {
+    var KEY = "portfolio-theme";
+    var stored = localStorage.getItem(KEY);
+    var theme;
+    if (stored === "light" || stored === "dark") {
+      theme = stored;
+    } else {
+      var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      var h = new Date().getHours();
+      var night = (h >= 19 || h < 7);
+      theme = (prefersDark || night) ? "dark" : "light";
+    }
+    document.documentElement.setAttribute("data-theme", theme);
+  } catch (e) {
+    document.documentElement.setAttribute("data-theme", "light");
+  }
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  /*
+    Single-hue identity: this project is "indigo" — a cool periwinkle family
+    that sits in the widest free gap on the portfolio's hue wheel (between the
+    blue of Adaptive Cruise Control and the violet of Active Suspension).
+    The five planner colors below are data colors, not the page accent: they
+    match the legend of the thesis's own figures so a bar here can be read
+    against a path there.
+  */
+  :root {
+    --bg: #f7f8ff;
+    --surface: #eef0fd;
+    --surface-2: #e2e6fa;
+    --ink: #141738;
+    --ink-dim: #565c8f;
+    --line: rgba(32,40,120,0.14);
+
+    --a-fill: #7c88ff;                 /* fills: primary button, active tab */
+    --a-text: #4650d6;                 /* accent text and links */
+    --a-soft: rgba(124,136,255,0.16);
+    /* Text on a bright accent fill stays dark in both themes, since the fill
+       hue itself doesn't change with the shell. */
+    --on-accent: #0f1130;
+
+    --plate: #ffffff;                  /* thesis figures are drawn on white */
+
+    --c-dijkstra: #3a6cff;
+    --c-arastar: #2fa84f;
+    --c-dp: #9a49c9;
+    --c-trrt: #ef8f24;
+    --c-unet: #e23fd0;
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #0c0d1f;
+    --surface: #131530;
+    --surface-2: #1b1e40;
+    --ink: #eceefd;
+    --ink-dim: #9aa0d2;
+    --line: rgba(170,178,255,0.14);
+
+    --a-text: #aab2ff;
+    --a-soft: rgba(124,136,255,0.18);
+
+    --c-dijkstra: #5b86ff;
+    --c-arastar: #45c166;
+    --c-dp: #b266dd;
+    --c-trrt: #ffa23d;
+    --c-unet: #f25be2;
+  }
+
+  :root {
+    --radius-card: 12px;
+    --radius-ui: 8px;
+    --font-display: 'Sora', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 17px;
+    line-height: 1.6;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  .page-topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 32px;
+  }
+  .page-topbar .backlink { margin-bottom: 0; }
+  .theme-toggle {
+    appearance: none; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+    color: var(--ink-dim); font-family: var(--font-mono); font-size: 0.66rem;
+    letter-spacing: 0.09em; text-transform: uppercase;
+    padding: 7px 10px;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+  .theme-toggle:hover { color: var(--ink); border-color: var(--a-fill); }
+  .theme-toggle:focus-visible { outline: 2px solid var(--a-text); outline-offset: 2px; }
+
+  .page { max-width: 1120px; margin: 0 auto; padding: 56px 28px 80px; }
+
+  h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; color: var(--ink); }
+  h1 { font-size: clamp(2.3rem, 4.4vw, 3.3rem); font-weight: 700; letter-spacing: -0.015em; line-height: 1.08; }
+  h2 { font-size: 1.4rem; font-weight: 600; margin-bottom: 18px; }
+  h3 { font-size: 1.02rem; font-weight: 600; }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--a-text);
+    margin: 0 0 14px;
+  }
+
+  .dek { font-size: 1.08rem; color: var(--ink-dim); max-width: 50ch; margin: 18px 0 0; }
+  .dek strong { color: var(--a-text); font-weight: 600; }
+
+  a { color: var(--a-text); }
+  a:focus-visible { outline: 2px solid var(--a-text); outline-offset: 2px; }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) minmax(340px, 480px);
+    gap: 48px;
+    align-items: center;
+    padding-bottom: 52px;
+    border-bottom: 1px solid var(--line);
+  }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; gap: 32px; } }
+
+  .hero-text { display: flex; flex-direction: column; }
+
+  .metrics-row { display: flex; flex-wrap: wrap; gap: 26px; margin-top: 30px; font-family: var(--font-mono); }
+  .metric .label {
+    font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ink-dim); display: block; margin-bottom: 4px;
+  }
+  .metric .value { font-size: 1.3rem; font-variant-numeric: tabular-nums; font-weight: 500; color: var(--a-text); }
+
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--font-mono); font-size: 0.76rem; letter-spacing: 0.03em; text-transform: uppercase;
+    text-decoration: none;
+    background: var(--surface-2); color: var(--ink); border: 1px solid var(--line);
+    border-radius: var(--radius-ui); padding: 9px 15px; cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, filter 0.15s ease;
+  }
+  .btn:hover { border-color: var(--a-fill); }
+  .btn:focus-visible { outline: 2px solid var(--a-text); outline-offset: 2px; }
+  .btn.primary { background: var(--a-fill); border-color: var(--a-fill); color: var(--on-accent); font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.07); }
+
+  /* ---------- Figure plates ---------- */
+  /* Thesis figures are drawn on a white ground; they sit on a white matte in
+     both themes rather than being inverted, so plot colors stay true. */
+  .plate { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; }
+  .plate .matte { background: var(--plate); padding: 10px; }
+  .plate img { display: block; width: 100%; height: auto; }
+  .plate figcaption {
+    padding: 11px 14px 12px; font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.5; color: var(--ink-dim);
+  }
+  .plate figcaption strong { color: var(--ink); font-weight: 500; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+  .sw-dijkstra { background: var(--c-dijkstra); }
+  .sw-arastar { background: var(--c-arastar); }
+  .sw-dp { background: var(--c-dp); }
+  .sw-trrt { background: var(--c-trrt); }
+  .sw-unet { background: var(--c-unet); }
+
+  /* ---------- Sections ---------- */
+  section.block { padding: 52px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 20px; }
+  .lead { font-size: 1.1rem; color: var(--ink-dim); max-width: 62ch; margin: 0 0 18px; }
+  .prose { max-width: 66ch; }
+  .prose p { margin: 0 0 16px; }
+
+  .eq-block {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card);
+    padding: 20px 24px; margin: 26px 0 4px; overflow-x: auto; font-family: var(--font-mono);
+    font-size: 0.86rem; color: var(--ink); line-height: 1.9; white-space: pre; max-width: 66ch;
+  }
+  .eq-block .dim { color: var(--ink-dim); }
+
+  .two-col { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 44px; align-items: start; }
+  @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; gap: 28px; } }
+
+  /* Spec list */
+  .specs { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 0; }
+  .specs dt, .specs dd { padding: 11px 0; border-top: 1px solid var(--line); margin: 0; }
+  .specs dt:first-of-type, .specs dt:first-of-type + dd { border-top: none; padding-top: 0; }
+  .specs dt { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); padding-top: 14px; padding-right: 24px; }
+  .specs dt:first-of-type { padding-top: 3px; }
+  .specs dd { font-size: 0.96rem; }
+  @media (max-width: 560px) {
+    .specs { grid-template-columns: 1fr; }
+    .specs dt { padding-bottom: 0; border-bottom: none; }
+    .specs dd { border-top: none; padding-top: 2px; }
+  }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+  th, td { text-align: left; vertical-align: top; padding: 14px 18px; border-top: 1px solid var(--line); }
+  thead th { border-top: none; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink-dim); font-weight: 500; white-space: nowrap; }
+  tbody th { font-family: var(--font-display); font-weight: 600; font-size: 0.98rem; white-space: nowrap; }
+  tbody th .swatch { margin-right: 8px; }
+  td.fam { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim); white-space: nowrap; }
+  td.set { font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink-dim); min-width: 180px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 0.84rem; white-space: nowrap; }
+  td .why { color: var(--ink-dim); }
+  .planners-table td:nth-child(3) { min-width: 300px; }
+  .note { margin: 14px 0 0; font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink-dim); max-width: 78ch; line-height: 1.6; }
+
+  /* ---------- Results explorer ---------- */
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 26px; }
+  .tab {
+    font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.04em; text-transform: uppercase;
+    background: var(--surface); color: var(--ink-dim); border: 1px solid var(--line);
+    border-radius: var(--radius-ui); padding: 9px 14px; cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  }
+  .tab:hover { color: var(--ink); border-color: var(--a-fill); }
+  .tab:focus-visible { outline: 2px solid var(--a-text); outline-offset: 2px; }
+  .tab[aria-selected="true"] { background: var(--a-fill); border-color: var(--a-fill); color: var(--on-accent); font-weight: 600; }
+
+  .explorer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr); gap: 40px; align-items: start; }
+  @media (max-width: 900px) { .explorer { grid-template-columns: 1fr; gap: 26px; } }
+
+  .metric-def { margin: 0 0 6px; color: var(--ink-dim); max-width: 52ch; font-size: 0.96rem; }
+  .direction { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--a-text); margin: 18px 0 10px; }
+
+  .bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .bar-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) 82px 58px; align-items: center; gap: 12px; }
+  .bar-row .who { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 600; font-size: 0.92rem; }
+  .bar-row .track { position: relative; height: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .bar-row .fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px 0 0 3px; min-width: 0; transition: width 0.35s ease; }
+  .bar-row .val { font-family: var(--font-mono); font-size: 0.84rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .bar-row .tag { font-family: var(--font-mono); font-size: 0.7rem; color: var(--ink-dim); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bar-row.best .tag { color: var(--a-text); font-weight: 500; }
+  @media (max-width: 560px) {
+    .bar-row { grid-template-columns: 78px minmax(0, 1fr) 64px; row-gap: 2px; }
+    .bar-row .tag { grid-column: 2 / 4; text-align: left; margin-top: -4px; }
+    .bar-row .who { font-size: 0.86rem; }
+  }
+
+  .takeaway { margin: 22px 0 0; max-width: 54ch; min-height: 7.4em; }
+  .takeaway strong { color: var(--a-text); font-weight: 600; }
+
+  .explorer .plate .matte { padding: 12px; }
+
+  /* ---------- Radar ---------- */
+  .radar-top { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr); gap: 44px; align-items: start; margin-bottom: 32px; }
+  @media (max-width: 900px) { .radar-top { grid-template-columns: 1fr; gap: 26px; } }
+  .profiles { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; }
+  .profiles li { display: grid; grid-template-columns: 108px 1fr; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 0.95rem; }
+  .profiles li:first-child { border-top: none; padding-top: 4px; }
+  .profiles .who { display: inline-flex; align-items: flex-start; gap: 8px; font-family: var(--font-display); font-weight: 600; font-size: 0.93rem; }
+  .profiles .who .swatch { margin-top: 7px; }
+  .profiles .what { color: var(--ink-dim); }
+  @media (max-width: 480px) { .profiles li { grid-template-columns: 1fr; gap: 2px; } }
+
+  .minis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 900px) { .minis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .minis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .minis .plate .matte { padding: 4px; }
+  .minis .plate figcaption { padding: 8px 10px 9px; display: flex; align-items: center; gap: 7px; color: var(--ink); }
+
+  /* ---------- Scenes ---------- */
+  .scenes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 8px; }
+  @media (max-width: 960px) { .scenes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .scenes { grid-template-columns: 1fr; } }
+  .scenes .plate .matte { padding: 6px; }
+  .habits { margin: 30px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; max-width: none; }
+  @media (max-width: 860px) { .habits { grid-template-columns: 1fr; gap: 16px; } }
+  .habits li { border-top: 2px solid var(--line); padding-top: 12px; font-size: 0.95rem; color: var(--ink-dim); }
+  .habits li strong { display: block; font-family: var(--font-display); color: var(--ink); font-size: 0.98rem; margin-bottom: 4px; }
+
+  /* ---------- Conclusion ---------- */
+  .decision th, .decision td { padding: 15px 18px; }
+  .decision tbody th { white-space: normal; min-width: 170px; }
+  .decision td.pick { font-family: var(--font-display); font-weight: 600; white-space: nowrap; }
+  .pull {
+    font-family: var(--font-display); font-weight: 600; font-size: 1.22rem; line-height: 1.5;
+    color: var(--ink); border-left: 3px solid var(--a-fill); padding-left: 22px; margin: 40px 0 0; max-width: 56ch;
+  }
+  .twin { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px; margin-top: 40px; }
+  @media (max-width: 860px) { .twin { grid-template-columns: 1fr; gap: 28px; } }
+  .twin h3 { margin-bottom: 8px; }
+  .twin p { margin: 0; color: var(--ink-dim); max-width: 54ch; }
+
+  details.ref { margin-top: 26px; }
+  details.ref summary {
+    cursor: pointer; font-family: var(--font-mono); font-size: 0.76rem; letter-spacing: 0.05em; text-transform: uppercase;
+    color: var(--a-text); padding: 6px 0; width: max-content;
+  }
+  details.ref summary:focus-visible { outline: 2px solid var(--a-text); outline-offset: 3px; }
+  details.ref .table-wrap { margin-top: 12px; }
+
+  footer.colophon { padding-top: 40px; font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink-dim); max-width: 74ch; line-height: 1.7; }
+  footer.colophon p { margin: 0 0 12px; }
+
+  .backlink {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    text-decoration: none;
+    margin-bottom: 32px;
+    transition: color 0.15s ease;
+  }
+  .backlink:hover { color: var(--a-text); }
+  .backlink:focus-visible { outline: 2px solid var(--a-text); outline-offset: 3px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { scroll-behavior: auto !important; }
+    .bar-row .fill { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <div class="page-topbar">
+    <a class="backlink" href="../index.html"><span aria-hidden="true">&larr;</span> Portfolio</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Cycle color theme: auto, light, dark"></button>
+  </div>
+
+  <header class="hero">
+    <div class="hero-text">
+      <p class="eyebrow">M.S. Thesis &middot; UT Dallas &middot; May 2025</p>
+      <h1>Cost-Based Path Planning for Autonomous Vehicles</h1>
+      <p class="dek">Five planners &mdash; Dijkstra, ARA*, dynamic programming, TRRT*, and a U-Net &mdash; run on the same <strong>2,500</strong> costmaps recorded in CARLA. None wins everywhere: the planner with the cheapest paths is roughly <strong>100&times;</strong> slower than the rest, and the fastest one gives up smoothness to get there.</p>
+      <div class="metrics-row">
+        <div class="metric"><span class="label">Costmaps</span><span class="value">2,500</span></div>
+        <div class="metric"><span class="label">Planners</span><span class="value">5</span></div>
+        <div class="metric"><span class="label">Metrics</span><span class="value">6</span></div>
+      </div>
+      <div class="hero-actions">
+        <a class="btn primary" href="thesis/cost-based-path-planning-thesis.pdf" target="_blank" rel="noopener">Read the thesis (PDF) <span aria-hidden="true">&#8599;</span></a>
+        <a class="btn" href="#results">See the results</a>
+      </div>
+    </div>
+
+    <figure class="plate">
+      <div class="matte"><img src="thesis/scene-0060.png" width="681" height="687" alt="Five planned paths from one start to one goal on a CARLA costmap of a road junction. Dijkstra, ARA*, DP and U-Net run almost together; TRRT* swings wide on the vertical road."></div>
+      <figcaption>
+        <strong>One map, five answers.</strong> Same start, same goal, same costmap &mdash; the junction from thesis scene 0060.
+        <span class="legend">
+          <span><i class="swatch sw-dijkstra"></i>Dijkstra</span>
+          <span><i class="swatch sw-arastar"></i>ARA*</span>
+          <span><i class="swatch sw-dp"></i>DP</span>
+          <span><i class="swatch sw-trrt"></i>TRRT*</span>
+          <span><i class="swatch sw-unet"></i>U-Net</span>
+        </span>
+      </figcaption>
+    </figure>
+  </header>
+
+  <section class="block" id="question">
+    <h2>The question nobody had answered</h2>
+    <p class="lead">Cost maps are how open-source driving stacks, Autoware among them, let a planner trade safety against efficiency. Yet the cost-based planners had never been lined up against each other for autonomous driving.</p>
+    <div class="prose">
+      <p>Existing studies compare one or two algorithms, or a single environment, or one vehicle type. Review papers sort planners into broad families and stop there. That makes it hard to say which planner to trust on which road.</p>
+      <p>This thesis builds the comparison: one shared costmap representation, identical start and goal points for every planner, and six metrics that say what each choice costs.</p>
+    </div>
+    <div class="eq-block">costmap <span class="dim">(0&ndash;100)</span>  =  road  +  obstacles  +  predictions  +  route</div>
+  </section>
+
+  <section class="block" id="method">
+    <h2>How the test was run</h2>
+    <div class="two-col">
+      <dl class="specs">
+        <dt>Simulator</dt>
+        <dd>CARLA 0.9.13, for reproducible urban driving scenes.</dd>
+        <dt>Software</dt>
+        <dd>Navigator, the open-source ROS&nbsp;2 self-driving stack from NOVA at UT Dallas, used as the platform for implementing and testing the planners.</dd>
+        <dt>Dataset</dt>
+        <dd>2,500 distinct costmaps. A 60&nbsp;m window divided into 150 cells gives 0.4&nbsp;m per cell.</dd>
+        <dt>Problems</dt>
+        <dd>Start and goal fixed per map in a CSV, so every planner solves exactly the same problem.</dd>
+        <dt>Scenes</dt>
+        <dd>Urban driving with multiple intersections, dynamic obstacles, and lane changes with overtaking.</dd>
+        <dt>Shared steps</dt>
+        <dd>8-way movement; obstacles padded by binary dilation before planning; look-ahead smoothing after. Identical for every planner.</dd>
+        <dt>Hardware</dt>
+        <dd>Core i9-11900K, 64&nbsp;GB RAM, RTX 3090.</dd>
+      </dl>
+
+      <figure class="plate">
+        <div class="matte"><img src="thesis/setup-carla-navigator.png" width="1368" height="775" loading="lazy" decoding="async" alt="The Navigator stack in RViz showing a 3D view of a CARLA road, above four camera feeds from the simulated vehicle."></div>
+        <figcaption><strong>The setup.</strong> Navigator in RViz, with four simulated camera feeds, while costmaps were recorded (thesis Fig. 1).</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="block" id="planners">
+    <h2>Five planners, four families</h2>
+    <p class="lead">Nine candidates made the first list: ARA*, Smac Planner, Dijkstra, dynamic programming, MPC, RRT*, TRRT*, artificial potential fields, and a U-Net. Five went forward, so every family of method has a representative.</p>
+    <div class="table-wrap">
+      <table class="planners-table">
+        <thead><tr><th>Family</th><th>Planner</th><th>How it works</th><th>Settings</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="fam">Grid search</td>
+            <th scope="row"><i class="swatch sw-dijkstra"></i>Dijkstra</th>
+            <td>Expands outward from the start, always taking the cheapest unexplored cell next; each step costs distance plus the costmap&rsquo;s edge weight. Stops when it reaches the goal.</td>
+            <td class="set">8-way moves, priority queue</td>
+          </tr>
+          <tr>
+            <td class="fam">Grid search</td>
+            <th scope="row"><i class="swatch sw-arastar"></i>ARA*</th>
+            <td>Anytime Repairing A*. Runs A* with an inflated heuristic, f(s) = g(s) + &epsilon;&middot;h(s), for a fast first answer, then lowers &epsilon; step by step to repair it toward optimal.</td>
+            <td class="set">initial &epsilon; = 2.5, Euclidean heuristic</td>
+          </tr>
+          <tr>
+            <td class="fam">Optimization</td>
+            <th scope="row"><i class="swatch sw-dp"></i>DP</th>
+            <td>Dynamic programming by value iteration. Computes the minimum expected cost-to-go for every cell and repeats until the values settle. Models vehicle momentum: 0.8 chance of continuing straight, 0.6 after a turn.</td>
+            <td class="set">binary mask, decaying learning rate, goal bias, selective updates</td>
+          </tr>
+          <tr>
+            <td class="fam">Sampling</td>
+            <th scope="row"><i class="swatch sw-trrt"></i>TRRT*</th>
+            <td>Transition-based RRT*. Grows a random tree through free space; a temperature-controlled transition test decides how willingly it crosses higher-cost cells, and rewiring improves the tree as it grows.</td>
+            <td class="set">step 2, radius 35, T&#8320; 2.0, temp. factor 1.0</td>
+          </tr>
+          <tr>
+            <td class="fam">Learning</td>
+            <th scope="row"><i class="swatch sw-unet"></i>U-Net</th>
+            <td>An encoder&ndash;decoder network that predicts the whole path in one pass from three input channels: the costmap, a start mask, and a goal mask. Trained with binary cross-entropy and Adam.</td>
+            <td class="set">lr 0.001; 2,000 training pairs with DP ground truth; 500 unseen maps</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="block" id="results">
+    <h2>Results, one metric at a time</h2>
+    <p class="lead">Averages across the dataset (thesis Table 2). Pick a metric to see how the planners compare and the distribution behind each average.</p>
+
+    <div class="tabs" role="tablist" aria-label="Metric" id="tabs"></div>
+
+    <div class="explorer" id="panel" role="tabpanel" aria-live="polite">
+      <div>
+        <p class="metric-def" id="metric-def"></p>
+        <p class="direction" id="metric-dir"></p>
+        <ul class="bars" id="bars"></ul>
+        <p class="takeaway" id="takeaway"></p>
+      </div>
+      <figure class="plate">
+        <div class="matte"><img id="metric-img" src="thesis/metric-total-cost.png" width="1000" height="600" alt=""></div>
+        <figcaption id="metric-cap"></figcaption>
+      </figure>
+    </div>
+
+    <details class="ref">
+      <summary>Table 2 &mdash; every number</summary>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Planner</th><th class="num">Total cost</th><th class="num">Path length</th><th class="num">Time (s)</th><th class="num">Smoothness</th><th class="num">Memory (MB)</th><th class="num">Success</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row"><i class="swatch sw-dijkstra"></i>Dijkstra</th><td class="num">2,339.90</td><td class="num">128.96</td><td class="num">0.038</td><td class="num">0.95</td><td class="num">0.737</td><td class="num">83.0%</td></tr>
+            <tr><th scope="row"><i class="swatch sw-arastar"></i>ARA*</th><td class="num">2,238.09</td><td class="num">129.17</td><td class="num">0.046</td><td class="num">0.95</td><td class="num">0.002</td><td class="num">83.0%</td></tr>
+            <tr><th scope="row"><i class="swatch sw-dp"></i>DP</th><td class="num">1,560.91</td><td class="num">127.82</td><td class="num">3.981</td><td class="num">0.96</td><td class="num">0.002</td><td class="num">96.0%</td></tr>
+            <tr><th scope="row"><i class="swatch sw-trrt"></i>TRRT*</th><td class="num">2,772.35</td><td class="num">131.59</td><td class="num">0.023</td><td class="num">0.84</td><td class="num">0.0003</td><td class="num">88.0%</td></tr>
+            <tr><th scope="row"><i class="swatch sw-unet"></i>U-Net</th><td class="num">3,028.70</td><td class="num">135.11</td><td class="num">0.067</td><td class="num">0.91</td><td class="num">6.144</td><td class="num">95.0%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section class="block" id="radar">
+    <h2>Five metrics, one shape per planner</h2>
+    <div class="radar-top">
+      <figure class="plate">
+        <div class="matte"><img src="thesis/radar-all.png" width="1298" height="1233" loading="lazy" decoding="async" alt="Radar plot overlaying all five planners across path length, smoothness, total cost, computation time and memory usage."></div>
+        <figcaption><strong>All five, overlaid.</strong> Each metric is normalized so the outer edge is best (thesis Fig. 17).</figcaption>
+      </figure>
+      <div>
+        <p class="lead">Radar plots turn a table of mixed units into a shape you can read at a glance: the more of the chart a planner fills, the fewer trade-offs it makes.</p>
+        <ul class="profiles">
+          <li><span class="who"><i class="swatch sw-dijkstra"></i><i class="swatch sw-arastar"></i>Dijkstra &amp; ARA*</span><span class="what">Nearly identical, well-balanced shapes: smooth paths, mid-pack cost, no glaring weakness.</span></li>
+          <li><span class="who"><i class="swatch sw-dp"></i>DP</span><span class="what">The widest shape on path length, smoothness and cost, and a collapse on computation time.</span></li>
+          <li><span class="who"><i class="swatch sw-trrt"></i>TRRT*</span><span class="what">Strong on computation time and memory, weaker on smoothness and path quality.</span></li>
+          <li><span class="who"><i class="swatch sw-unet"></i>U-Net</span><span class="what">The most lopsided shape: heavy on memory, with the longest and costliest paths.</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="minis">
+      <figure class="plate"><div class="matte"><img src="thesis/radar-dijkstra.png" width="760" height="710" loading="lazy" decoding="async" alt="Radar plot for Dijkstra"></div><figcaption><i class="swatch sw-dijkstra"></i>Dijkstra</figcaption></figure>
+      <figure class="plate"><div class="matte"><img src="thesis/radar-arastar.png" width="760" height="710" loading="lazy" decoding="async" alt="Radar plot for ARA*"></div><figcaption><i class="swatch sw-arastar"></i>ARA*</figcaption></figure>
+      <figure class="plate"><div class="matte"><img src="thesis/radar-dp.png" width="760" height="710" loading="lazy" decoding="async" alt="Radar plot for dynamic programming"></div><figcaption><i class="swatch sw-dp"></i>DP</figcaption></figure>
+      <figure class="plate"><div class="matte"><img src="thesis/radar-trrtstar.png" width="760" height="710" loading="lazy" decoding="async" alt="Radar plot for TRRT*"></div><figcaption><i class="swatch sw-trrt"></i>TRRT*</figcaption></figure>
+      <figure class="plate"><div class="matte"><img src="thesis/radar-unet.png" width="760" height="710" loading="lazy" decoding="async" alt="Radar plot for U-Net"></div><figcaption><i class="swatch sw-unet"></i>U-Net</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="block" id="scenes">
+    <h2>Same map, different habits</h2>
+    <p class="lead">Averages hide how a planner behaves on a particular road. Where a planner&rsquo;s line is missing from a map, no path was plotted for it.</p>
+    <div class="scenes">
+      <figure class="plate">
+        <div class="matte"><img src="thesis/scene-2251.png" width="681" height="687" loading="lazy" decoding="async" alt="Five planner paths through a road junction that split into different routes."></div>
+        <figcaption><strong>Junction, map 2251.</strong> Dijkstra and ARA* hug the left; U-Net takes the centre line; TRRT* meanders between.</figcaption>
+      </figure>
+      <figure class="plate">
+        <div class="matte"><img src="thesis/scene-2298.png" width="681" height="687" loading="lazy" decoding="async" alt="Planner paths along a diagonal road corridor."></div>
+        <figcaption><strong>Diagonal corridor, map 2298.</strong> Four planners stay tight to the road; TRRT*&rsquo;s path bows out mid-corridor.</figcaption>
+      </figure>
+      <figure class="plate">
+        <div class="matte"><img src="thesis/scene-0122.png" width="681" height="687" loading="lazy" decoding="async" alt="Planner paths along a slanted road."></div>
+        <figcaption><strong>Slanted road, map 0122.</strong> TRRT* wobbles along a line the others draw almost straight.</figcaption>
+      </figure>
+      <figure class="plate">
+        <div class="matte"><img src="thesis/scene-2158.png" width="681" height="687" loading="lazy" decoding="async" alt="A single DP path on a road junction map."></div>
+        <figcaption><strong>Map 2158.</strong> Only DP&rsquo;s path is drawn, the success-rate gap in one picture.</figcaption>
+      </figure>
+      <figure class="plate">
+        <div class="matte"><img src="thesis/scene-1621.png" width="681" height="687" loading="lazy" decoding="async" alt="DP and U-Net paths along a straight corridor."></div>
+        <figcaption><strong>Straight corridor, map 1621.</strong> Only DP and U-Net have paths plotted.</figcaption>
+      </figure>
+      <figure class="plate">
+        <div class="matte"><img src="thesis/scene-1913.png" width="681" height="687" loading="lazy" decoding="async" alt="Four planner paths through a narrow diagonal passage."></div>
+        <figcaption><strong>Narrow passage, map 1913.</strong> Dijkstra, ARA*, DP and TRRT* find the route; no U-Net path is drawn.</figcaption>
+      </figure>
+    </div>
+    <ul class="habits">
+      <li><strong>Graph search is predictable</strong>Dijkstra, ARA* and DP draw nearly identical paths with modest, steady clearance from obstacles.</li>
+      <li><strong>Sampling explores</strong>TRRT* sweeps through free space, sometimes taking detours or standing off further than it needs to.</li>
+      <li><strong>The network imitates</strong>U-Net follows paths much like the graph planners, with subtle variations that look learned rather than optimized.</li>
+    </ul>
+  </section>
+
+  <section class="block" id="scale">
+    <h2>Does it hold on bigger maps?</h2>
+    <p class="lead">The costmaps were scaled to 2&times; and 3&times; (3&times; means 9&times; the cells) and every planner was run again. Computation time, in seconds:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Planner</th><th class="num">1&times;</th><th class="num">2&times;</th><th class="num">3&times;</th><th class="num">1&times; &rarr; 3&times;</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><i class="swatch sw-dijkstra"></i>Dijkstra</th><td class="num">0.038</td><td class="num">0.11</td><td class="num">0.32</td><td class="num">&times;8</td></tr>
+          <tr><th scope="row"><i class="swatch sw-arastar"></i>ARA*</th><td class="num">0.046</td><td class="num">0.14</td><td class="num">0.38</td><td class="num">&times;8</td></tr>
+          <tr><th scope="row"><i class="swatch sw-dp"></i>DP</th><td class="num">3.98</td><td class="num">10.66</td><td class="num">23.92</td><td class="num">&times;6</td></tr>
+          <tr><th scope="row"><i class="swatch sw-trrt"></i>TRRT*</th><td class="num">0.023</td><td class="num">1.083</td><td class="num">1.16</td><td class="num">&times;50</td></tr>
+          <tr><th scope="row"><i class="swatch sw-unet"></i>U-Net</th><td class="num">0.067</td><td class="num">0.26</td><td class="num">0.60</td><td class="num">&times;9</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">DP stays the slowest at every scale, yet its cost advantage widens: at 3&times; its total cost is about 3.5&times; lower than Dijkstra&rsquo;s. U-Net&rsquo;s memory climbs from 6.1 MB to 16.7 MB, and Dijkstra&rsquo;s from 0.74 MB to 8.5 MB. The one ranking that changes is TRRT*: fastest at 1&times;, but at 3&times; it is slower than Dijkstra, ARA* and U-Net.</p>
+  </section>
+
+  <section class="block" id="conclusion">
+    <h2>Which planner, when</h2>
+    <p class="lead">The thesis&rsquo;s answer is that there is no universal planner, only a good fit between an algorithm and the situation.</p>
+    <div class="table-wrap">
+      <table class="decision">
+        <thead><tr><th>If you need</th><th>Reach for</th><th>Because</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">A dependable default</th><td class="pick">Dijkstra or ARA*</td><td class="why">Near-identical, balanced profiles: smooth paths (0.95), mid-pack cost, 0.04&ndash;0.05 s per plan. Well suited to structured urban road networks.</td></tr>
+          <tr><th scope="row">The best path, time not tight</th><td class="pick">Dynamic programming</td><td class="why">Lowest cost (1,561), shortest paths (127.8) and highest success (96%), at 3.98 s per plan.</td></tr>
+          <tr><th scope="row">Rapid replanning at speed</th><td class="pick">TRRT*</td><td class="why">0.023 s per plan and negligible memory; the price is rougher paths (0.84) and 88% success.</td></tr>
+          <tr><th scope="row">Unfamiliar or unmapped ground</th><td class="pick">U-Net or TRRT*</td><td class="why">U-Net&rsquo;s 95% success shows it generalizes; TRRT* adapts to whatever free space it finds.</td></tr>
+          <tr><th scope="row">Tight maneuvers and parking</th><td class="pick">Dijkstra, ARA* or DP</td><td class="why">The smoothest, most precise paths, with modest and consistent clearance from obstacles.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="pull">A future planner could switch between them: TRRT* for emergency maneuvers, U-Net in unfamiliar surroundings, ARA* for structured roads.</p>
+
+    <div class="twin">
+      <div>
+        <h3>What it contributes</h3>
+        <p>A reusable evaluation frame for cost-based planners: one costmap representation, identical problems for every algorithm, and radar-plot profiles that make the trade-offs readable at a glance.</p>
+      </div>
+      <div>
+        <h3>What it doesn&rsquo;t cover</h3>
+        <p>Costmaps can&rsquo;t capture dynamic obstacles, sensor noise or localization error, and the planners were tested apart from prediction and behavior planning. The implementations are Python, so timing and memory will shift in production code. Next up: busier scenes with many interacting agents.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="colophon">
+    <p>Master&rsquo;s thesis in Mechanical Engineering, The University of Texas at Dallas. Advisor: Dr. Justin Ruths. Defended May 2, 2025. Built on NOVA&rsquo;s Navigator stack.</p>
+    <p>Figures come from the thesis and the defense slides. Unlike the simulations elsewhere in this portfolio, everything here is recorded: the planners ran offline, and the bars above are drawn from the thesis&rsquo;s Table 2. <a href="thesis/cost-based-path-planning-thesis.pdf" target="_blank" rel="noopener">Download the thesis (PDF, 2.4 MB)</a>; the biographical pages are omitted.</p>
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------------- Theme ----------------
+  // Same three-way precedence as the <head> bootstrap, plus the toggle that
+  // cycles auto -> light -> dark. Colors are all CSS tokens, so nothing here
+  // needs to repaint.
+  var THEME_KEY = "portfolio-theme";
+  function storedThemePref() {
+    try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; }
+  }
+  var themeMq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+  function autoTheme() {
+    var h = new Date().getHours();
+    var night = (h >= 19 || h < 7);
+    return ((themeMq && themeMq.matches) || night) ? "dark" : "light";
+  }
+  var themeBtn = document.getElementById("theme-toggle");
+  function themeLabel(mode, theme) {
+    return mode === "auto" ? ("Auto · " + (theme === "dark" ? "Dark" : "Light")) : (theme === "dark" ? "Dark" : "Light");
+  }
+  function refreshTheme() {
+    var pref = storedThemePref();
+    var mode = (pref === "light" || pref === "dark") ? pref : "auto";
+    var theme = mode === "auto" ? autoTheme() : mode;
+    document.documentElement.setAttribute("data-theme", theme);
+    if (themeBtn) themeBtn.textContent = themeLabel(mode, theme);
+  }
+  if (themeBtn) {
+    themeBtn.addEventListener("click", function () {
+      var pref = storedThemePref();
+      var mode = (pref === "light" || pref === "dark") ? pref : "auto";
+      var next = mode === "auto" ? "light" : (mode === "light" ? "dark" : "auto");
+      try {
+        if (next === "auto") localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, next);
+      } catch (e) {}
+      refreshTheme();
+    });
+  }
+  if (themeMq && themeMq.addEventListener) {
+    themeMq.addEventListener("change", function () { if (!storedThemePref()) refreshTheme(); });
+  }
+  setInterval(function () { if (!storedThemePref()) refreshTheme(); }, 5 * 60 * 1000);
+  refreshTheme();
+
+  // ---------------- Results explorer ----------------
+  var PLANNERS = [
+    { id: "dijkstra", name: "Dijkstra", color: "var(--c-dijkstra)" },
+    { id: "arastar",  name: "ARA*",     color: "var(--c-arastar)" },
+    { id: "dp",       name: "DP",       color: "var(--c-dp)" },
+    { id: "trrt",     name: "TRRT*",    color: "var(--c-trrt)" },
+    { id: "unet",     name: "U-Net",    color: "var(--c-unet)" }
+  ];
+
+  // Thesis Table 2: averages over the dataset.
+  var METRICS = [
+    {
+      key: "cost", label: "Total cost", better: "lower", axisMax: null,
+      def: "Cumulative cost along the path, combining distance, terrain difficulty and closeness to obstacles. Units are costmap units.",
+      vals: { dijkstra: 2339.90, arastar: 2238.09, dp: 1560.91, trrt: 2772.35, unet: 3028.70 },
+      fmt: function (v) { return v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); },
+      take: "<strong>DP finds the cheapest paths</strong>, about a third below Dijkstra and roughly half of U-Net&rsquo;s. U-Net also produced the worst outliers, with single paths costing around 17,500.",
+      img: "metric-total-cost.png", cap: "Thesis Fig. 7 &middot; distribution of total cost per path"
+    },
+    {
+      key: "time", label: "Computation time", better: "lower", axisMax: null,
+      def: "Time to compute one solution, measured with Python&rsquo;s time module.",
+      vals: { dijkstra: 0.038, arastar: 0.046, dp: 3.981, trrt: 0.023, unet: 0.067 },
+      fmt: function (v) { return v.toFixed(3) + " s"; },
+      take: "<strong>DP averages 3.98 s, roughly 100&times; slower than the rest</strong>, because value iteration prices every cell whether or not it matters. TRRT* needs 0.023 s.",
+      img: "metric-computation-time.png", cap: "Thesis Fig. 3 &middot; distribution of computation time"
+    },
+    {
+      key: "success", label: "Success rate", better: "higher", axisMax: 100,
+      def: "Share of costmaps where the planner returned a valid, collision-free path.",
+      vals: { dijkstra: 83.0, arastar: 83.0, dp: 96.0, trrt: 88.0, unet: 95.0 },
+      fmt: function (v) { return v.toFixed(1) + "%"; },
+      take: "<strong>DP and U-Net are the most reliable</strong>, at 96% and 95%. Dijkstra and ARA* tie at 83%, 13 points behind DP.",
+      img: "metric-success-rate.png", cap: "Thesis Fig. 6 &middot; success rate by planner"
+    },
+    {
+      key: "length", label: "Path length", better: "lower", axisMax: null,
+      def: "Total distance along the path: the sum of Euclidean distances between consecutive points, in grid units.",
+      vals: { dijkstra: 128.96, arastar: 129.17, dp: 127.82, trrt: 131.59, unet: 135.11 },
+      fmt: function (v) { return v.toFixed(2); },
+      take: "<strong>The graph planners are within about 1%</strong> of each other. TRRT* runs roughly 3% longer than DP and U-Net about 6%, consistent with sampling and learning not optimizing distance directly.",
+      img: "metric-path-length.png", cap: "Thesis Fig. 2 &middot; distribution of path length"
+    },
+    {
+      key: "smooth", label: "Smoothness", better: "higher", axisMax: 1,
+      def: "One minus the mean turning angle between path segments, divided by &pi;. A score of 1.0 means no turns at all.",
+      vals: { dijkstra: 0.95, arastar: 0.95, dp: 0.96, trrt: 0.84, unet: 0.91 },
+      fmt: function (v) { return v.toFixed(2); },
+      take: "<strong>Graph search gives the smoothest paths</strong>; DP&rsquo;s 0.96 is an average bend of about 7&deg; per segment. TRRT* is the roughest at 0.84, as random sampling doesn&rsquo;t favor directional continuity.",
+      img: "metric-smoothness.png", cap: "Thesis Fig. 4 &middot; distribution of path smoothness"
+    },
+    {
+      key: "memory", label: "Memory", better: "lower", axisMax: null,
+      def: "Extra resident memory used while planning, tracked with psutil. ARA*, DP and TRRT* fall below the measurement floor.",
+      vals: { dijkstra: 0.737, arastar: 0.002, dp: 0.002, trrt: 0.0003, unet: 6.144 },
+      fmt: function (v) { return (v < 0.01 ? v.toString() : v.toFixed(2)) + " MB"; },
+      take: "<strong>U-Net is the memory outlier</strong> at 6.1 MB per plan on average, with spikes past 200 MB. Dijkstra sits at 0.74 MB; the other three barely register.",
+      img: "metric-memory.png", cap: "Thesis Fig. 5 &middot; distribution of memory usage"
+    }
+  ];
+
+  var tabsEl = document.getElementById("tabs");
+  var barsEl = document.getElementById("bars");
+  var defEl = document.getElementById("metric-def");
+  var dirEl = document.getElementById("metric-dir");
+  var takeEl = document.getElementById("takeaway");
+  var imgEl = document.getElementById("metric-img");
+  var capEl = document.getElementById("metric-cap");
+  var panelEl = document.getElementById("panel");
+  var tabEls = [];
+  var current = 0;
+  var rowEls = {};
+
+  // Tag beside each value: relative to the best planner on that metric.
+  function tagFor(m, id, best, v) {
+    if (m.key === "memory") return v < 0.01 ? "≈ 0" : "";
+    if (v === best) return "best";
+    if (m.key === "success") return "−" + Math.round(best - v) + " pts";
+    if (m.key === "smooth") return "−" + (best - v).toFixed(2);
+    var r = v / best;
+    if (r < 2) return "+" + Math.round((r - 1) * 100) + "%";
+    return "×" + (r >= 10 ? Math.round(r) : r.toFixed(1));
+  }
+
+  PLANNERS.forEach(function (p) {
+    var li = document.createElement("li");
+    li.className = "bar-row";
+    li.innerHTML =
+      '<span class="who"><i class="swatch" style="background:' + p.color + '"></i>' + p.name + '</span>' +
+      '<span class="track"><span class="fill" style="background:' + p.color + '"></span></span>' +
+      '<span class="val"></span><span class="tag"></span>';
+    barsEl.appendChild(li);
+    rowEls[p.id] = {
+      row: li,
+      fill: li.querySelector(".fill"),
+      val: li.querySelector(".val"),
+      tag: li.querySelector(".tag")
+    };
+  });
+
+  function show(i) {
+    current = i;
+    var m = METRICS[i];
+    var vs = PLANNERS.map(function (p) { return m.vals[p.id]; });
+    var best = m.better === "lower" ? Math.min.apply(null, vs) : Math.max.apply(null, vs);
+    var max = m.axisMax || Math.max.apply(null, vs);
+
+    tabEls.forEach(function (t, k) {
+      t.setAttribute("aria-selected", k === i ? "true" : "false");
+      t.tabIndex = k === i ? 0 : -1;
+    });
+    panelEl.setAttribute("aria-labelledby", "tab-" + m.key);
+    defEl.innerHTML = m.def;
+    dirEl.textContent = m.better === "lower" ? "Shorter bar is better" : "Longer bar is better";
+    takeEl.innerHTML = m.take;
+
+    PLANNERS.forEach(function (p) {
+      var v = m.vals[p.id], r = rowEls[p.id];
+      var pct = v / max * 100;
+      r.fill.style.width = (v > 0 ? Math.max(pct, 0.8) : 0) + "%";
+      r.val.textContent = m.fmt(v);
+      var tag = tagFor(m, p.id, best, v);
+      r.tag.textContent = tag;
+      var isBest = (m.key === "memory") ? v < 0.01 : v === best;
+      r.row.classList.toggle("best", isBest);
+    });
+
+    imgEl.src = "thesis/" + m.img;
+    imgEl.alt = "Box plots of " + m.label.toLowerCase() + " for the five planners, from the thesis.";
+    capEl.innerHTML = m.cap;
+  }
+
+  METRICS.forEach(function (m, i) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "tab";
+    b.id = "tab-" + m.key;
+    b.setAttribute("role", "tab");
+    b.textContent = m.label;
+    b.addEventListener("click", function () { show(i); });
+    b.addEventListener("keydown", function (e) {
+      var k = e.key, n = METRICS.length, to = null;
+      if (k === "ArrowRight") to = (current + 1) % n;
+      else if (k === "ArrowLeft") to = (current + n - 1) % n;
+      else if (k === "Home") to = 0;
+      else if (k === "End") to = n - 1;
+      if (to !== null) { e.preventDefault(); show(to); tabEls[to].focus(); }
+    });
+    tabsEl.appendChild(b);
+    tabEls.push(b);
+  });
+
+  show(0);
+})();
+</script>
+</body>
+</html>
