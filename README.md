@@ -47,6 +47,26 @@ animation.
   traction-limited before it becomes power-limited, integrated live from rest
   rather than estimated from a single terminal value.
 
+## Deployed full-stack apps
+
+Two more cards sit on the sphere for web apps I built and deployed. Unlike the
+simulations above they aren't ported coursework, so their cards open the live
+site in a new tab rather than an in-portfolio write-up, and their card
+previews are stylized animations rather than the apps themselves. (The source
+repositories are private.)
+
+- **Restore Ministries** — https://restoreministries.vercel.app/ — A ministry
+  website with a podcast, worship, blog, and a members-only area for sermon
+  notes and videos. React and TypeScript on a Supabase Postgres backend with
+  row-level security, email subscriptions, and a scroll-driven sprout
+  animation.
+
+- **The Mission Control** — https://themissioncontrol.vercel.app/ — A class
+  portal for a high-school robotics course: a public calendar and updates, a
+  Google-sign-in student dashboard whose lesson videos count real seconds
+  watched, and a teacher hub for roster, grades, and attendance. Next.js and
+  TypeScript, with Google Sheets as the database.
+
 ## Implementation notes
 
 Plain HTML, CSS and JavaScript — no frameworks, build step, or dependencies.
@@ -72,5 +92,5 @@ projects/
   solar-racing.html               # traction-limited longitudinal performance
 ```
 
-All links are relative, so the pages resolve correctly wherever the site is
-hosted.
+Links between the portfolio's own pages are relative, so they resolve
+correctly wherever the site is hosted; only the two deployed apps link out.
