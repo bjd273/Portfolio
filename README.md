@@ -47,13 +47,14 @@ animation.
   traction-limited before it becomes power-limited, integrated live from rest
   rather than estimated from a single terminal value.
 
-## Deployed full-stack apps
+## Deployed apps
 
-Two more cards sit on the sphere for web apps I built and deployed. Unlike the
+Three more cards sit on the sphere for apps I built and deployed. Unlike the
 simulations above they aren't ported coursework, so their cards open the live
 site in a new tab rather than an in-portfolio write-up, and their card
 previews are stylized animations rather than the apps themselves. (The source
-repositories are private.)
+repositories for the first two are private; Gloway's public repository holds
+only its showcase page.)
 
 - **Restore Ministries** — https://restoreministries.vercel.app/ — A ministry
   website with a podcast, worship, blog, and a members-only area for sermon
@@ -66,6 +67,13 @@ repositories are private.)
   Google-sign-in student dashboard whose lesson videos count real seconds
   watched, and a teacher hub for roster, grades, and attendance. Next.js and
   TypeScript, with Google Sheets as the database.
+
+- **Gloway** — https://glowaytech.github.io/ — A navigation app that helps
+  people become better, safer drivers, starting with new drivers: several
+  routes per trip with the reason each one differs, a voice or text assistant
+  that changes the route, and turn-by-turn with lane arrows. Still an early
+  build, so its card links to a showcase page with a recorded walkthrough
+  rather than the app itself.
 
 ## Implementation notes
 
@@ -93,4 +101,4 @@ projects/
 ```
 
 Links between the portfolio's own pages are relative, so they resolve
-correctly wherever the site is hosted; only the two deployed apps link out.
+correctly wherever the site is hosted; only the deployed apps link out.
