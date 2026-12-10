@@ -205,7 +205,8 @@
   .eq-block {
     background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card);
     padding: 20px 24px; margin: 26px 0 4px; overflow-x: auto; font-family: var(--font-mono);
-    font-size: 0.86rem; color: var(--ink); line-height: 1.9; white-space: pre; max-width: 66ch;
+    font-size: 0.86rem; color: var(--ink); line-height: 1.9; white-space: pre-wrap;
+    width: fit-content; max-width: 100%; box-sizing: border-box;
   }
   .eq-block .dim { color: var(--ink-dim); }
 

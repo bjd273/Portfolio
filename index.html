@@ -356,18 +356,18 @@
 
   var PROJECTS = [
     {
-      id: "pendulum", title: "Double Pendulum", kind: "Live",
-      rgb: C.pendulum, hex: "#34e2a0", titleLight: "#117e58",
-      url: "projects/double-pendulum.html", sim: "pendulum",
-      blurb: "Two coupled rods, exact Lagrangian equations, and a 0.05° starting nudge that grows into total divergence. Chaos you can reach in and perturb yourself.",
-      meta: ["Lagrangian mechanics", "RK4", "Chaos"]
+      id: "thesis", title: "Path Planning Thesis", kind: "Live",
+      rgb: C.thesis, hex: "#7c88ff", titleLight: "#4650d6",
+      url: "projects/thesis.html", sim: "thesis",
+      blurb: "Five path planners — Dijkstra, ARA*, dynamic programming, TRRT*, and a U-Net — run on the same 2,500 costmaps recorded in CARLA. The planner with the cheapest paths is roughly 100× slower than the rest, so the real answer is which one fits the road.",
+      meta: ["Path planning", "CARLA + ROS 2", "Master's thesis"]
     },
     {
-      id: "robot", title: "Robot Navigation", kind: "Live",
-      rgb: C.robot, hex: "#ffcf3f", titleLight: "#956607",
-      url: "projects/robot-navigation.html", sim: "robot",
-      blurb: "A grid where every move can slide sideways, and the slip odds depend on momentum. Backward induction over 1,681 states, stress-tested live.",
-      meta: ["Dynamic programming", "Stochastic MDP", "Monte Carlo"]
+      id: "veh14", title: "14-DOF Vehicle Model", kind: "Live",
+      rgb: C.veh14, hex: "#ff5c5c", titleLight: "#d02c32",
+      url: "projects/vehicle-14dof.html", sim: "veh14",
+      blurb: "A car corners on its actual Magic Formula tire curve — real mass, inertia, and geometry pulled from the 14-DOF reference model, driven through a single-track handling model until the front tires visibly run out of grip.",
+      meta: ["Magic Formula tire", "Nonlinear handling", "Bicycle model"]
     },
     {
       id: "acc", title: "Adaptive Cruise Control", kind: "Live",
@@ -377,11 +377,20 @@
       meta: ["PID pole placement", "Sensitivity analysis", "Monte Carlo"]
     },
     {
-      id: "veh14", title: "14-DOF Vehicle Model", kind: "Live",
-      rgb: C.veh14, hex: "#ff5c5c", titleLight: "#d02c32",
-      url: "projects/vehicle-14dof.html", sim: "veh14",
-      blurb: "A car corners on its actual Magic Formula tire curve — real mass, inertia, and geometry pulled from the 14-DOF reference model, driven through a single-track handling model until the front tires visibly run out of grip.",
-      meta: ["Magic Formula tire", "Nonlinear handling", "Bicycle model"]
+      // Gloway's own brand is cyan/teal, which would read as the Aircraft Pitch
+      // card, so this card takes the widest free gap on the hue wheel instead.
+      id: "gloway", title: "Gloway", kind: "Live", external: true, cta: "View the showcase",
+      rgb: C.gloway, hex: "#4ee05a", titleLight: "#1a7f27",
+      url: "https://glowaytech.github.io/", sim: "gloway",
+      blurb: "Navigation that learns how you drive, built first for new drivers. Several routes per trip with the reason each one differs, a voice or text assistant that changes the route, and turn-by-turn with lane arrows — shown in a recorded walkthrough of the early build.",
+      meta: ["Navigation", "Driver coaching", "Early build"]
+    },
+    {
+      id: "robot", title: "Robot Navigation", kind: "Live",
+      rgb: C.robot, hex: "#ffcf3f", titleLight: "#956607",
+      url: "projects/robot-navigation.html", sim: "robot",
+      blurb: "A grid where every move can slide sideways, and the slip odds depend on momentum. Backward induction over 1,681 states, stress-tested live.",
+      meta: ["Dynamic programming", "Stochastic MDP", "Monte Carlo"]
     },
     {
       id: "suspension", title: "Active Suspension", kind: "Live",
@@ -398,28 +407,21 @@
       meta: ["LQR + integral action", "Riccati equation", "Flight dynamics"]
     },
     {
+      id: "pendulum", title: "Double Pendulum", kind: "Live",
+      rgb: C.pendulum, hex: "#34e2a0", titleLight: "#117e58",
+      url: "projects/double-pendulum.html", sim: "pendulum",
+      blurb: "Two coupled rods, exact Lagrangian equations, and a 0.05° starting nudge that grows into total divergence. Chaos you can reach in and perturb yourself.",
+      meta: ["Lagrangian mechanics", "RK4", "Chaos"]
+    },
+    {
       id: "solar", title: "Solar Racing Vehicle", kind: "Live",
       rgb: C.solar, hex: "#ff9a3c", titleLight: "#a65d17",
       url: "projects/solar-racing.html", sim: "solar",
       blurb: "Longitudinal performance model for a solar race car: rolling and aerodynamic resistance, motor torque curves, and the traction limit that caps acceleration — integrated live from rest, not estimated from a single terminal value.",
       meta: ["Longitudinal dynamics", "Powertrain", "Traction limit"]
     },
-    {
-      id: "thesis", title: "Path Planning Thesis", kind: "Live",
-      rgb: C.thesis, hex: "#7c88ff", titleLight: "#4650d6",
-      url: "projects/thesis.html", sim: "thesis",
-      blurb: "Five path planners — Dijkstra, ARA*, dynamic programming, TRRT*, and a U-Net — run on the same 2,500 costmaps recorded in CARLA. The planner with the cheapest paths is roughly 100× slower than the rest, so the real answer is which one fits the road.",
-      meta: ["Path planning", "CARLA + ROS 2", "Master's thesis"]
-    },
     // The two full-stack apps are deployed sites rather than simulations, so
     // they open in a new tab instead of an in-portfolio write-up.
-    {
-      id: "restore", title: "Restore Ministries", kind: "Live", external: true,
-      rgb: C.restore, hex: "#ff66c4", titleLight: "#d60084",
-      url: "https://restoreministries.vercel.app/", sim: "restore",
-      blurb: "A full ministry website — podcast, worship, blog, and a members-only area for sermon notes and videos. React and TypeScript on a Supabase Postgres backend with row-level security, email subscriptions, and a scroll-driven sprout animation.",
-      meta: ["React + TypeScript", "Supabase Postgres", "Vercel"]
-    },
     {
       id: "mission", title: "The Mission Control", kind: "Live", external: true,
       rgb: C.mission, hex: "#b6e83a", titleLight: "#5a790e",
@@ -428,13 +430,11 @@
       meta: ["Next.js + TypeScript", "Google Sheets API", "Watch tracking"]
     },
     {
-      // Gloway's own brand is cyan/teal, which would read as the Aircraft Pitch
-      // card, so this card takes the widest free gap on the hue wheel instead.
-      id: "gloway", title: "Gloway", kind: "Live", external: true, cta: "View the showcase",
-      rgb: C.gloway, hex: "#4ee05a", titleLight: "#1a7f27",
-      url: "https://glowaytech.github.io/", sim: "gloway",
-      blurb: "Navigation that learns how you drive, built first for new drivers. Several routes per trip with the reason each one differs, a voice or text assistant that changes the route, and turn-by-turn with lane arrows — shown in a recorded walkthrough of the early build.",
-      meta: ["Navigation", "Driver coaching", "Early build"]
+      id: "restore", title: "Restore Ministries", kind: "Live", external: true,
+      rgb: C.restore, hex: "#ff66c4", titleLight: "#d60084",
+      url: "https://restoreministries.vercel.app/", sim: "restore",
+      blurb: "A full ministry website — podcast, worship, blog, and a members-only area for sermon notes and videos. React and TypeScript on a Supabase Postgres backend with row-level security, email subscriptions, and a scroll-driven sprout animation.",
+      meta: ["React + TypeScript", "Supabase Postgres", "Vercel"]
     }
   ];
 
